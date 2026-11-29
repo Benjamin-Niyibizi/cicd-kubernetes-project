@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-app
+  labels:
+    app: inventory-app
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: inventory-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below 2 ready pods during an update
+      maxSurge: 1         # start one new pod at a time
+  template:
+    metadata:
+      labels:
+        app: inventory-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000    # numeric UID of 'appuser' from the Dockerfile; required by runAsNonRoot
+        runAsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: inventory-app
+          # The CD workflow replaces this tag with the version being released.
+          image: bniyibizi/inventory-app:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: inventory-config
+          env:
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-secret
+                  key: API_TOKEN
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          lifecycle:
+            preStop:
+              exec:
+                # Keep serving briefly while the Service removes this pod from its endpoints,
+                # so rolling updates drop no requests.
+                command: ["sleep", "5"]
