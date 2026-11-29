@@ -1,0 +1,86 @@
+name: CD
+
+# Runs only after the CI workflow finishes on main.
+# If CI failed (tests, lint, scan, publish), nothing is deployed.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # A GitHub-hosted runner cannot reach a local minikube cluster,
+    # so deployment runs on a self-hosted runner on the machine that hosts the cluster.
+    runs-on: [self-hosted, linux, minikube]
+    environment: production
+
+    steps:
+      - name: Check out the exact commit that passed CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Read release version
+        id: version
+        run: |
+          VERSION=$(cat VERSION)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=bniyibizi/inventory-app:v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check cluster access
+        run: kubectl cluster-info
+
+      - name: Create or update the application Secret
+        env:
+          APP_API_TOKEN: ${{ secrets.APP_API_TOKEN }}
+        run: |
+          kubectl create secret generic inventory-secret \
+            --from-literal=API_TOKEN="$APP_API_TOKEN" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Apply Kubernetes configuration with the new image
+        run: |
+          sed -i "s|image: bniyibizi/inventory-app:.*|image: ${{ steps.version.outputs.image }}|" k8s/deployment.yaml
+          kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
+          kubectl annotate deployment/inventory-app \
+            kubernetes.io/change-cause="CD ${{ steps.version.outputs.tag }} (${{ github.event.workflow_run.head_sha }})" --overwrite
+
+      - name: Wait for rollout to finish
+        run: kubectl rollout status deployment/inventory-app --timeout=120s
+
+      - name: Verify the running version
+        run: |
+          kubectl port-forward service/inventory-app 18080:80 >/tmp/pf.log 2>&1 &
+          PF_PID=$!
+          trap 'kill $PF_PID' EXIT
+          sleep 3
+          curl -fsS http://127.0.0.1:18080/health
+          RUNNING=$(curl -fsS http://127.0.0.1:18080/version | python3 -c 'import sys, json; print(json.load(sys.stdin)["version"])')
+          echo "Running version: $RUNNING"
+          test "v$RUNNING" = "${{ steps.version.outputs.tag }}"
+
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          kubectl rollout undo deployment/inventory-app
+          kubectl rollout status deployment/inventory-app --timeout=120s
+
+      - name: Report result
+        if: always()
+        run: |
+          echo "## Deployment ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image: \`${{ steps.version.outputs.image }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          kubectl get deployment,pods,svc -l app=inventory-app >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          kubectl rollout history deployment/inventory-app >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

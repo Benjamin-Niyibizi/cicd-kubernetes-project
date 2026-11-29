@@ -73,21 +73,35 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Check whether this release tag already exists
+        id: existing
+        run: |
+          if docker manifest inspect "bniyibizi/inventory-app:${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "::warning::Tag ${{ steps.version.outputs.tag }} is already published. It will not be overwritten; bump VERSION to release new code."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Log in to Docker Hub
+        if: steps.existing.outputs.exists == 'false'
         uses: docker/login-action@v3
         with:
           username: bniyibizi
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Download validated Docker image
+        if: steps.existing.outputs.exists == 'false'
         uses: actions/download-artifact@v4
         with:
           name: validated-image
 
       - name: Load validated Docker image
+        if: steps.existing.outputs.exists == 'false'
         run: docker load -i inventory-image.tar
 
       - name: Publish validated release image
+        if: steps.existing.outputs.exists == 'false'
         run: |
           IMAGE="bniyibizi/inventory-app:${{ steps.version.outputs.tag }}"
           docker tag inventory-app:ci "$IMAGE"

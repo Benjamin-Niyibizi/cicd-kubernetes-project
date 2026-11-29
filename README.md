@@ -46,3 +46,44 @@ Expected response:
 ```json
 {"status":"ok"}
 ```
+
+## Docker
+```bash
+docker build -t inventory-app:local .
+docker run --rm -p 5000:5000 inventory-app:local
+curl http://127.0.0.1:5000/version
+```
+Release images are published as `bniyibizi/inventory-app:vX.Y.Z`, where `X.Y.Z` comes from the `VERSION` file.
+A tag is never overwritten: if the tag already exists, CI skips publishing (with a warning) and CD deploys the existing image. New code therefore needs a `VERSION` bump to be released.
+
+## CI/CD pipeline
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci.yml` | push to `develop`/`main`, PR to `main` | lint (ruff) → tests (pytest) → Docker build → Trivy scan → on `main` only: publish `vX.Y.Z` |
+| `cd.yml` | CI succeeded on a push to `main` | create Secret → apply manifests with new image → wait for rollout → verify `/version` → roll back on failure |
+
+A failing test stops CI, so no image is published and CD never starts.
+
+Workflow: feature branch → PR into `develop` → PR from `develop` into `main` (with a `VERSION` bump) → automatic release and deploy.
+
+## Kubernetes (minikube)
+```bash
+minikube start
+kubectl create secret generic inventory-secret --from-literal=API_TOKEN=dev-token
+kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
+kubectl rollout status deployment/inventory-app
+minikube service inventory-app --url
+```
+| Manifest | Purpose |
+|---|---|
+| `deployment.yaml` | 2 replicas, RollingUpdate (maxUnavailable 0), readiness and liveness probes on `/health`, CPU/memory requests and limits |
+| `service.yaml` | NodePort 30080 → container port 5000 |
+| `configmap.yaml` | Non-sensitive settings (`APP_ENV`, `LOG_LEVEL`, `PORT`) |
+| `secret.example.yaml` | Example only. The real Secret is created by CD from the GitHub secret `APP_API_TOKEN` |
+
+Rollback: `kubectl rollout undo deployment/inventory-app`
+
+## Required GitHub configuration
+- Secrets: `DOCKERHUB_TOKEN` and `APP_API_TOKEN`
+- Environments: `dockerhub-publish` and `production`
+- A self-hosted runner on the machine running minikube, with labels `self-hosted, linux, minikube`

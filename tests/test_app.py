@@ -7,3 +7,38 @@ def test_health():
 
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
+
+
+def test_version_matches_version_file():
+    from pathlib import Path
+
+    expected = Path("VERSION").read_text(encoding="utf-8").strip()
+    with app.test_client() as client:
+        response = client.get("/version")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"version": expected}
+
+
+def test_list_items():
+    with app.test_client() as client:
+        response = client.get("/items")
+
+    assert response.status_code == 200
+    assert len(response.get_json()) >= 1
+
+
+def test_get_missing_item_returns_404():
+    with app.test_client() as client:
+        response = client.get("/items/9999")
+
+    assert response.status_code == 404
+
+
+def test_summary_totals_stock():
+    with app.test_client() as client:
+        items = client.get("/items").get_json()
+        summary = client.get("/inventory/summary").get_json()
+
+    assert summary["item_count"] == len(items)
+    assert summary["total_stock"] == sum(item["stock"] for item in items)
