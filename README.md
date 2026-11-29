@@ -54,7 +54,7 @@ docker run --rm -p 5000:5000 inventory-app:local
 curl http://127.0.0.1:5000/version
 ```
 Release images are published as `bniyibizi/inventory-app:vX.Y.Z`, where `X.Y.Z` comes from the `VERSION` file.
-A tag is never overwritten: CI fails if the tag already exists, so every release needs a `VERSION` bump.
+A tag is never overwritten: if the tag already exists, CI skips publishing (with a warning) and CD deploys the existing image. New code therefore needs a `VERSION` bump to be released.
 
 ## CI/CD pipeline
 | Workflow | Trigger | What it does |
