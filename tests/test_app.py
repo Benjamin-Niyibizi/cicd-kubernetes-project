@@ -68,3 +68,13 @@ def test_low_stock_rejects_invalid_threshold():
         response = client.get("/inventory/low-stock?threshold=abc")
 
     assert response.status_code == 400
+
+
+def test_low_stock_rejects_non_ascii_digits():
+    # Regression test: "²" and "٣" pass str.isdigit() but are not valid thresholds.
+    # "²" previously crashed the endpoint with a 500 error.
+    with app.test_client() as client:
+        for value in ["²", "٣"]:
+            response = client.get("/inventory/low-stock", query_string={"threshold": value})
+
+            assert response.status_code == 400, value

@@ -55,7 +55,8 @@ def get_low_stock():
 
     if raw_threshold is None:
         threshold = DEFAULT_LOW_STOCK_THRESHOLD
-    elif raw_threshold.isdigit():
+    # isascii() is required: isdigit() alone accepts characters like "²" that int() rejects.
+    elif raw_threshold.isascii() and raw_threshold.isdigit():
         threshold = int(raw_threshold)
     else:
         return jsonify({"error": "threshold must be a non-negative integer"}), 400
