@@ -25,6 +25,7 @@ python -m flask --app app.main run --host 127.0.0.1 --port 5000
 - GET /items
 - GET /items/<id>
 - GET /inventory/summary
+- GET /inventory/low-stock?threshold=N (default from `LOW_STOCK_THRESHOLD`, 5 if unset)
 - GET /health
 - GET /version
 
@@ -78,7 +79,7 @@ minikube service inventory-app --url
 |---|---|
 | `deployment.yaml` | 2 replicas, RollingUpdate (maxUnavailable 0), readiness and liveness probes on `/health`, CPU/memory requests and limits |
 | `service.yaml` | NodePort 30080 → container port 5000 |
-| `configmap.yaml` | Non-sensitive settings (`APP_ENV`, `LOG_LEVEL`, `PORT`) |
+| `configmap.yaml` | Non-sensitive settings (`APP_ENV`, `LOG_LEVEL`, `PORT`, `LOW_STOCK_THRESHOLD`) |
 | `secret.example.yaml` | Example only. The real Secret is created by CD from the GitHub secret `APP_API_TOKEN` |
 
 Rollback: `kubectl rollout undo deployment/inventory-app`

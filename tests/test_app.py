@@ -42,3 +42,29 @@ def test_summary_totals_stock():
 
     assert summary["item_count"] == len(items)
     assert summary["total_stock"] == sum(item["stock"] for item in items)
+
+
+def test_low_stock_uses_default_threshold():
+    with app.test_client() as client:
+        response = client.get("/inventory/low-stock")
+
+    data = response.get_json()
+    assert response.status_code == 200
+    assert all(item["stock"] <= data["threshold"] for item in data["items"])
+
+
+def test_low_stock_with_custom_threshold():
+    with app.test_client() as client:
+        response = client.get("/inventory/low-stock?threshold=10")
+
+    data = response.get_json()
+    assert response.status_code == 200
+    assert data["threshold"] == 10
+    assert sorted(item["name"] for item in data["items"]) == ["Router", "Switch"]
+
+
+def test_low_stock_rejects_invalid_threshold():
+    with app.test_client() as client:
+        response = client.get("/inventory/low-stock?threshold=abc")
+
+    assert response.status_code == 400
