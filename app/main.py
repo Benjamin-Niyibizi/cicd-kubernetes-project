@@ -1,13 +1,17 @@
 """Inventory application for the CI/CD project."""
 
+import os
 from pathlib import Path
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 APP_VERSION = VERSION_FILE.read_text(encoding="utf-8").strip()
+
+# Default low-stock threshold; in Kubernetes it is set by the ConfigMap.
+DEFAULT_LOW_STOCK_THRESHOLD = int(os.environ.get("LOW_STOCK_THRESHOLD", "5"))
 
 ITEMS = [
     {"id": 1, "name": "Router", "stock": 10},
@@ -42,6 +46,22 @@ def get_summary():
             "total_stock": sum(item["stock"] for item in ITEMS),
         }
     )
+
+
+@app.get("/inventory/low-stock")
+def get_low_stock():
+    """Return items whose stock is at or below the threshold."""
+    raw_threshold = request.args.get("threshold")
+
+    if raw_threshold is None:
+        threshold = DEFAULT_LOW_STOCK_THRESHOLD
+    elif raw_threshold.isdigit():
+        threshold = int(raw_threshold)
+    else:
+        return jsonify({"error": "threshold must be a non-negative integer"}), 400
+
+    low_stock = [item for item in ITEMS if item["stock"] <= threshold]
+    return jsonify({"threshold": threshold, "items": low_stock})
 
 
 @app.get("/health")
