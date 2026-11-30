@@ -1,0 +1,45 @@
+# Kubernetes state (2026-11-30T14:54:45Z)
+
+$ kubectl get deploy,pods,svc -l app=inventory-app -o wide && kubectl get cm inventory-config && kubectl get secret inventory-secret
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS      IMAGES                           SELECTOR
+deployment.apps/inventory-app   2/2     2            2           17h   inventory-app   bniyibizi/inventory-app:v1.2.0   app=inventory-app
+
+NAME                                 READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+pod/inventory-app-656fc59bbc-gl8w5   1/1     Running   0          16h   10.244.0.25   minikube   <none>           <none>
+pod/inventory-app-656fc59bbc-rlgzb   1/1     Running   0          16h   10.244.0.26   minikube   <none>           <none>
+
+NAME                    TYPE       CLUSTER-IP     EXTERNAL-IP   PORT(S)        AGE   SELECTOR
+service/inventory-app   NodePort   10.96.54.195   <none>        80:30080/TCP   17h   app=inventory-app
+NAME               DATA   AGE
+inventory-config   4      17h
+NAME               TYPE     DATA   AGE
+inventory-secret   Opaque   1      17h
+
+$ kubectl rollout history deployment/inventory-app
+deployment.apps/inventory-app 
+REVISION  CHANGE-CAUSE
+1         CD v1.0.0 (f1a1868ed982eb03dc077b0c71ee0464648416aa)
+2         CD v1.1.0 (907aab0a2e59c107e668b1477084953d8829dbaa)
+3         CD v1.2.0 (e7e28393c055ea1e65a14d30569730845fc3018c)
+
+$ kubectl get pods -l app=inventory-app -o jsonpath=image/imageID/restarts
+inventory-app-656fc59bbc-gl8w5  bniyibizi/inventory-app:v1.2.0  docker.io/bniyibizi/inventory-app@sha256:1ac9394d66f21f857398d39cb9c759ba4de83f469b8972c14610e73c70bfa609  restarts=0
+inventory-app-656fc59bbc-rlgzb  bniyibizi/inventory-app:v1.2.0  docker.io/bniyibizi/inventory-app@sha256:1ac9394d66f21f857398d39cb9c759ba4de83f469b8972c14610e73c70bfa609  restarts=0
+
+$ kubectl describe deployment inventory-app (excerpt)
+Replicas:               2 desired | 2 updated | 2 total | 2 available | 0 unavailable
+StrategyType:           RollingUpdate
+RollingUpdateStrategy:  0 max unavailable, 1 max surge
+    Image:      bniyibizi/inventory-app:v1.2.0
+    Limits:
+      cpu:     250m
+      memory:  128Mi
+    Requests:
+      cpu:      50m
+      memory:   64Mi
+    Liveness:   http-get http://:http/health delay=10s timeout=1s period=10s successThreshold=1 failureThreshold=3
+    Readiness:  http-get http://:http/health delay=3s timeout=1s period=5s successThreshold=1 failureThreshold=3
+    Environment Variables from:
+    Environment:
+      API_TOKEN:   <set to the key 'API_TOKEN' in secret 'inventory-secret'>  Optional: false
+  Available      True    MinimumReplicasAvailable
