@@ -1,0 +1,60 @@
+# Intentional CI failure: run 46315170520 (PR #7, commit with regression test only)
+
+validate: failure
+   Set up job: success
+   Check out source code: success
+   Set up Python: success
+   Install dependencies: success
+   Check code quality: success
+   Run automated tests: failure
+   Build Docker image: skipped
+   Scan Docker image with Trivy: skipped
+   Save validated Docker image: skipped
+   Upload validated Docker image: skipped
+   Post Set up Python: skipped
+   Post Check out source code: success
+   Complete job: success
+publish: skipped
+
+## Failing test output
+=================================== FAILURES ===================================
+___________________ test_low_stock_rejects_non_ascii_digits ____________________
+
+    def test_low_stock_rejects_non_ascii_digits():
+        # Regression test: "²" and "٣" pass str.isdigit() but are not valid thresholds.
+        # "²" previously crashed the endpoint with a 500 error.
+        with app.test_client() as client:
+            for value in ["²", "٣"]:
+                response = client.get("/inventory/low-stock", query_string={"threshold": value})
+    
+>               assert response.status_code == 400, value
+E               AssertionError: ²
+E               assert 500 == 400
+E                +  where 500 = <WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]>.status_code
+
+tests/test_app.py:80: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    app.main:app.py:875 Exception on /inventory/low-stock [GET]
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/cicd-kubernetes-project/cicd-kubernetes-project/app/main.py", line 59, in get_low_stock
+    threshold = int(raw_threshold)
+                ^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '²'
+=========================== short test summary info ============================
+========================= 1 failed, 8 passed in 0.14s ==========================
+
+## Next run after the fix: 46315242538
+validate: success
+publish: skipped

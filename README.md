@@ -1,6 +1,10 @@
 # Inventory CI/CD Project
 
 ## Overview
+Full technical documentation (architecture, pipeline, Kubernetes, troubleshooting, security, evidence): [docs/TECHNICAL.md](docs/TECHNICAL.md).
+
+![Architecture](docs/architecture.png)
+
 A simple inventory application is developed with Python and Flask.
 Inventory data is stored in memory and is reset when the application restarts.
 

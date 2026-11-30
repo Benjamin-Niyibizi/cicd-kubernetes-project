@@ -1,0 +1,38 @@
+# GitHub Actions runs
+
+## CI
+2026-11-29T22:04:03Z  success  push  develop  #46315638106  Merge pull request #8 from Benjamin-Niyibizi/develop
+2026-11-29T22:01:55Z  success  push  main  #46315432131  Merge pull request #8 from Benjamin-Niyibizi/develop
+2026-11-29T22:01:01Z  success  pull_request  develop  #46315345360  Release v1.2.0: threshold validation fix
+2026-11-29T22:00:58Z  success  push  develop  #46315340119  Bump version to 1.2.0
+2026-11-29T22:00:54Z  success  push  develop  #46315333733  Merge pull request #7 from Benjamin-Niyibizi/fix/threshold-validation
+2026-11-29T22:00:05Z  success  pull_request  fix/threshold-validation  #46315242538  Fix 500 error on non-ASCII digit thresholds
+2026-11-29T21:59:16Z  failure  pull_request  fix/threshold-validation  #46315170520  Fix 500 error on non-ASCII digit thresholds
+2026-11-29T21:57:20Z  success  push  develop  #46315003901  Merge pull request #6 from Benjamin-Niyibizi/develop
+2026-11-29T21:55:04Z  success  push  main  #46314799082  Merge pull request #6 from Benjamin-Niyibizi/develop
+2026-11-29T21:54:11Z  success  pull_request  develop  #46314719352  Release v1.1.0: low-stock endpoint
+2026-11-29T21:54:00Z  success  push  develop  #46314701048  Bump version to 1.1.0
+2026-11-29T21:53:56Z  success  push  develop  #46314695481  Merge pull request #5 from Benjamin-Niyibizi/feature/low-stock-endpoint
+2026-11-29T21:53:11Z  success  pull_request  feature/low-stock-endpoint  #46314628759  Add low-stock inventory endpoint
+2026-11-29T21:52:29Z  success  push  develop  #46314566681  Merge pull request #4 from Benjamin-Niyibizi/develop
+2026-11-29T21:43:46Z  success  push  main  #46313761509  Merge pull request #4 from Benjamin-Niyibizi/develop
+2026-11-29T21:42:33Z  success  pull_request  develop  #46313652467  Release v1.0.0: Kubernetes deployment and CD pipeline
+2026-11-29T21:31:31Z  success  push  develop  #46312616615  Skip publishing when the release tag already exists
+2026-11-29T20:14:44Z  success  push  develop  #46305395124  Document Docker, CI/CD and Kubernetes usage
+2026-11-26T21:07:27Z  success  push  main  #45895912782  Merge pull request #3 from Benjamin-Niyibizi/develop
+2026-11-26T21:05:45Z  success  pull_request  develop  #45895706869  Add protected Docker image publication
+
+## CD
+2026-11-29T22:03:06Z  success  #46315543990  e7e2839
+2026-11-29T21:56:03Z  success  #46314890150  907aab0
+2026-11-29T21:44:48Z  success  #46313851710  f1a1868
+
+## Docker Hub tags
+v1.2.0 2026-11-29T22:02:59.673723Z
+v1.1.0 2026-11-29T21:55:57.085219Z
+v1.0.0 2026-11-26T21:08:27.280683Z
+registry-test 2026-11-26T19:42:09.505379Z
+v1.2.0 2026-11-29T22:02:59.673723Z
+v1.1.0 2026-11-29T21:55:57.085219Z
+v1.0.0 2026-11-26T21:08:27.280683Z
+registry-test 2026-11-26T19:42:09.505379Z
