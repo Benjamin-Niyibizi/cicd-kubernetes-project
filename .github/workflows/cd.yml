@@ -51,9 +51,17 @@ jobs:
       - name: Apply Kubernetes configuration with the new image
         run: |
           sed -i "s|image: bniyibizi/inventory-app:.*|image: ${{ steps.version.outputs.image }}|" k8s/deployment.yaml
+          # generation only increases when the Deployment spec changes (0 = not deployed yet)
+          BEFORE=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}' 2>/dev/null || echo 0)
           kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
-          kubectl annotate deployment/inventory-app \
-            kubernetes.io/change-cause="CD ${{ steps.version.outputs.tag }} (${{ github.event.workflow_run.head_sha }})" --overwrite
+          AFTER=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}')
+          if [ "$BEFORE" != "$AFTER" ]; then
+            # Record which version and commit caused this rollout (shown by `kubectl rollout history`)
+            kubectl annotate deployment/inventory-app \
+              kubernetes.io/change-cause="CD ${{ steps.version.outputs.tag }} (${{ github.event.workflow_run.head_sha }})" --overwrite
+          else
+            echo "Deployment spec unchanged: no new rollout, change-cause kept"
+          fi
 
       - name: Wait for rollout to finish
         run: kubectl rollout status deployment/inventory-app --timeout=120s
