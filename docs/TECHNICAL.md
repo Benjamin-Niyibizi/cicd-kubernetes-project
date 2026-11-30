@@ -51,7 +51,7 @@ Trigger: `workflow_run` when CI **completes successfully** for a **push to `main
 1. Check out the exact commit CI validated (`workflow_run.head_sha`).
 2. Read `VERSION` and build the image name `bniyibizi/inventory-app:vX.Y.Z`.
 3. Create or update the Kubernetes Secret from the GitHub secret `APP_API_TOKEN`.
-4. Write the new image tag into `k8s/deployment.yaml` and `kubectl apply` the ConfigMap, Service and Deployment. Record a `change-cause` with version and commit.
+4. Write the new image tag into `k8s/deployment.yaml` and `kubectl apply` the ConfigMap, Service and Deployment. If the Deployment spec changed (its `generation` increased), record a `change-cause` with version and commit. A no-op deploy keeps the existing one.
 5. `kubectl rollout status` (timeout 120 s).
 6. Port-forward to the Service and check `/health` and that `/version` equals the released version.
 7. If any step fails: `kubectl rollout undo` to the previous revision.
@@ -119,6 +119,7 @@ Log: [`evidence/v1.1.0-rolling-update-traffic.txt`](evidence/v1.1.0-rolling-upda
 | Self-hosted runner would not register | `Runner.Listener` crashed in `CultureInfo` | .NET runtime needs ICU (`libicu`), missing on WSL Ubuntu | `sudo ./bin/installdependencies.sh` |
 | Feature PRs had no CI | PR into `develop` showed no checks | `ci.yml` only listed `main` under `pull_request` | Added `develop` to `pull_request.branches` |
 | Release of an existing tag | v1.0.0 was already on Docker Hub | republishing would overwrite an existing release | CI skips publishing existing tags. CD deploys the existing image |
+| Wrong commit in rollout history | after a docs-only merge, revision 3 showed `CD v1.2.0 (3effddf…)` instead of `e7e2839…` | CD wrote the change-cause on every run, even when `kubectl apply` changed nothing | Annotate only when the Deployment `metadata.generation` changes. Restored the correct value on revision 3 |
 | Rolling update test looked like downtime | `kubectl port-forward` returned errors during an update | port-forward pins to one pod and breaks when it terminates | Measure from a pod inside the cluster through the Service |
 
 Useful commands:
