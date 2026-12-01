@@ -54,7 +54,7 @@ Trigger: `workflow_run` when CI **completes successfully** for a **push to `main
 4. Write the new image tag into `k8s/deployment.yaml` and `kubectl apply` the ConfigMap, Service and Deployment. If the Deployment spec changed (its `generation` increased), record a `change-cause` with version and commit. A no-op deploy keeps the existing one.
 5. `kubectl rollout status` (timeout 120 s).
 6. Port-forward to the Service and check `/health` and that `/version` equals the released version.
-7. If any step fails: `kubectl rollout undo` to the previous revision.
+7. If a step fails **after this run started a new rollout**: `kubectl rollout undo` to the previous revision. The apply step outputs `can_roll_back=true` only when it changed an existing Deployment, so a failed run that changed nothing (e.g. a docs-only release) never downgrades the running version.
 8. Write the deployment, pods and rollout history into the run summary.
 
 A `concurrency` group ensures two deployments never run at the same time.
@@ -63,6 +63,7 @@ A `concurrency` group ensures two deployments never run at the same time.
 - The version lives in the `VERSION` file (semantic versioning). Changing it is a deliberate commit ("Bump version to 1.1.0").
 - Tags are `vX.Y.Z`. `latest` is never used, so every running pod can be traced to one release and one commit.
 - Tags are **immutable**: before pushing, CI checks whether the tag already exists on Docker Hub. If it does, publishing is skipped with a warning and nothing is overwritten. New code therefore requires a `VERSION` bump to be released.
+- Each release commit on `main` carries an annotated Git tag with the same name (`v1.0.0` → `f1a1868`, `v1.1.0` → `907aab0`, `v1.2.0` → `e7e2839`). The tag message records the PRs, CI and CD run IDs and the image. `git log --oneline --decorate --first-parent main` shows the release history. Tag pushes do not trigger CI, because `ci.yml` only runs on branch pushes.
 - `kubectl rollout history` links each Kubernetes revision to its version and commit:
 
 ```
@@ -120,6 +121,7 @@ Log: [`evidence/v1.1.0-rolling-update-traffic.txt`](evidence/v1.1.0-rolling-upda
 | Feature PRs had no CI | PR into `develop` showed no checks | `ci.yml` only listed `main` under `pull_request` | Added `develop` to `pull_request.branches` |
 | Release of an existing tag | v1.0.0 was already on Docker Hub | republishing would overwrite an existing release | CI skips publishing existing tags. CD deploys the existing image |
 | Wrong commit in rollout history | after a docs-only merge, revision 3 showed `CD v1.2.0 (3effddf…)` instead of `e7e2839…` | CD wrote the change-cause on every run, even when `kubectl apply` changed nothing | Annotate only when the Deployment `metadata.generation` changes. Restored the correct value on revision 3 |
+| Rollback could downgrade a healthy release | found in review: `Roll back on failure` ran `rollout undo` after any failed step | a run that changed nothing (docs-only merge, or `kubectl cluster-info` failing) would still undo the last rollout, e.g. v1.2.0 → v1.1.0 | Roll back only when the apply step started a new rollout (`can_roll_back`). PR #13 / #14. CD run 46763482229: spec unchanged, rollback step skipped, app stayed on v1.2.0 |
 | Rolling update test looked like downtime | `kubectl port-forward` returned errors during an update | port-forward pins to one pod and breaks when it terminates | Measure from a pod inside the cluster through the Service |
 
 Useful commands:
@@ -157,4 +159,16 @@ gh run list --workflow CI ; gh run view <id> --log-failed
 | [`evidence/kubernetes-state.txt`](evidence/kubernetes-state.txt) | Pods, Service, rollout history, image digests, probes, limits, env sources |
 | [`evidence/v1.1.0-rolling-update-traffic.txt`](evidence/v1.1.0-rolling-update-traffic.txt) | 484 requests during the v1.1.0 update, all 200 |
 
-Screenshots of the GitHub Actions runs, pull requests (#4–#8) and Docker Hub tags complement these text logs.
+Links to the live records behind these logs:
+
+| What | Link |
+|---|---|
+| All workflow runs | <https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions> |
+| Failed CI run (intentional, v1.2.0) | <https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46315170520> |
+| Passing CI run after the fix | <https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46315242538> |
+| v1.0.0: CI / CD | [46313761509](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46313761509) / [46313851710](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46313851710) |
+| v1.1.0: CI / CD | [46314799082](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46314799082) / [46314890150](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46314890150) |
+| v1.2.0: CI / CD | [46315432131](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46315432131) / [46315543990](https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/actions/runs/46315543990) |
+| Pull requests | <https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/pulls?q=is%3Apr> |
+| Git release tags | <https://github.com/Benjamin-Niyibizi/cicd-kubernetes-project/tags> |
+| Docker Hub tags | <https://hub.docker.com/r/bniyibizi/inventory-app/tags> |
