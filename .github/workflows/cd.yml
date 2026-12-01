@@ -49,6 +49,7 @@ jobs:
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply Kubernetes configuration with the new image
+        id: apply
         run: |
           sed -i "s|image: bniyibizi/inventory-app:.*|image: ${{ steps.version.outputs.image }}|" k8s/deployment.yaml
           # generation only increases when the Deployment spec changes (0 = not deployed yet)
@@ -56,6 +57,11 @@ jobs:
           kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
           AFTER=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}')
           if [ "$BEFORE" != "$AFTER" ]; then
+            # This run started a new rollout over an existing one, so undo can restore the previous version.
+            # Written first, so a failure in any later command still allows the rollback.
+            if [ "$BEFORE" != "0" ]; then
+              echo "can_roll_back=true" >> "$GITHUB_OUTPUT"
+            fi
             # Record which version and commit caused this rollout (shown by `kubectl rollout history`)
             kubectl annotate deployment/inventory-app \
               kubernetes.io/change-cause="CD ${{ steps.version.outputs.tag }} (${{ github.event.workflow_run.head_sha }})" --overwrite
@@ -78,7 +84,9 @@ jobs:
           test "v$RUNNING" = "${{ steps.version.outputs.tag }}"
 
       - name: Roll back on failure
-        if: failure()
+        # Only undo a rollout this run started. Without this guard, a failure in a run that
+        # changed nothing (e.g. a docs-only release) would downgrade the healthy running version.
+        if: failure() && steps.apply.outputs.can_roll_back == 'true'
         run: |
           kubectl rollout undo deployment/inventory-app
           kubectl rollout status deployment/inventory-app --timeout=120s
