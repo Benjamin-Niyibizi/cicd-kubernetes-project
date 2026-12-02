@@ -52,10 +52,28 @@ jobs:
         id: apply
         run: |
           sed -i "s|image: bniyibizi/inventory-app:.*|image: ${{ steps.version.outputs.image }}|" k8s/deployment.yaml
-          # generation only increases when the Deployment spec changes (0 = not deployed yet)
-          BEFORE=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}' 2>/dev/null || echo 0)
+          # The Deployment's revision only increases when the pod template changes, i.e. when a
+          # real rollout starts. (metadata.generation also increases for changes that start no
+          # rollout, e.g. after a manual `kubectl rollout undo`, so it is not used.) 0 = not deployed yet.
+          revision() {
+            kubectl get deployment/inventory-app \
+              -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}' 2>/dev/null || true
+          }
+          BEFORE=$(revision); BEFORE=${BEFORE:-0}
           kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
-          AFTER=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}')
+          # The controller sets the new revision asynchronously: wait until it has processed this spec.
+          GEN=$(kubectl get deployment/inventory-app -o jsonpath='{.metadata.generation}')
+          for _ in $(seq 1 30); do
+            OBSERVED=$(kubectl get deployment/inventory-app -o jsonpath='{.status.observedGeneration}')
+            [ "${OBSERVED:-0}" -ge "$GEN" ] && break
+            sleep 1
+          done
+          if [ "${OBSERVED:-0}" -lt "$GEN" ]; then
+            echo "::error::Deployment controller did not process generation $GEN within 30 s"
+            exit 1
+          fi
+          AFTER=$(revision)
+          echo "Deployment revision: $BEFORE -> $AFTER"
           if [ "$BEFORE" != "$AFTER" ]; then
             # This run started a new rollout over an existing one, so undo can restore the previous version.
             # Written first, so a failure in any later command still allows the rollback.
@@ -66,7 +84,7 @@ jobs:
             kubectl annotate deployment/inventory-app \
               kubernetes.io/change-cause="CD ${{ steps.version.outputs.tag }} (${{ github.event.workflow_run.head_sha }})" --overwrite
           else
-            echo "Deployment spec unchanged: no new rollout, change-cause kept"
+            echo "Pod template unchanged: no new rollout, change-cause kept"
           fi
 
       - name: Wait for rollout to finish
