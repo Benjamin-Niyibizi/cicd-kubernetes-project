@@ -72,17 +72,33 @@ A failing test stops CI, so no image is published and CD never starts.
 Workflow: feature branch → PR into `develop` → PR from `develop` into `main` (with a `VERSION` bump) → automatic release and deploy.
 
 ## Kubernetes (minikube)
+
+### Check what is running (cluster already managed by CD)
+After the first CD run, the CD workflow manages the deployed version. To inspect it, do **not** re-apply the manifests; just look:
+```bash
+kubectl get deployment inventory-app -o wide
+kubectl rollout history deployment/inventory-app
+curl "http://$(minikube ip):30080/version"
+```
+
+### First-time manual deployment (fresh cluster)
+`k8s/deployment.yaml` in Git contains a placeholder image tag (`v1.0.0`). CD replaces it with the version from `VERSION` before applying, so the manual steps below do the same. Applying `k8s/deployment.yaml` unchanged would deploy (or downgrade to) v1.0.0.
 ```bash
 minikube start
-kubectl create secret generic inventory-secret --from-literal=API_TOKEN=dev-token
-kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml -f k8s/deployment.yaml
+kubectl create secret generic inventory-secret --from-literal=API_TOKEN=dev-token \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f k8s/configmap.yaml -f k8s/service.yaml
+sed "s|image: bniyibizi/inventory-app:.*|image: bniyibizi/inventory-app:v$(cat VERSION)|" k8s/deployment.yaml \
+  | kubectl apply -f -
 kubectl rollout status deployment/inventory-app
-minikube service inventory-app --url
+curl "http://$(minikube ip):30080/version"
 ```
+`minikube service inventory-app --url` also prints a URL, but with the Docker driver it is a tunnel that only works while that terminal stays open.
+
 | Manifest | Purpose |
 |---|---|
 | `deployment.yaml` | 2 replicas, RollingUpdate (maxUnavailable 0), readiness and liveness probes on `/health`, CPU/memory requests and limits |
-| `service.yaml` | NodePort 30080 → container port 5000 |
+| `service.yaml` | NodePort 30080 → Service port 80 → container port 5000 (named `http`) |
 | `configmap.yaml` | Non-sensitive settings (`APP_ENV`, `LOG_LEVEL`, `PORT`, `LOW_STOCK_THRESHOLD`) |
 | `secret.example.yaml` | Example only. The real Secret is created by CD from the GitHub secret `APP_API_TOKEN` |
 
