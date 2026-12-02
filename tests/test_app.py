@@ -17,9 +17,8 @@ def test_version_matches_version_file():
         response = client.get("/version")
 
     assert response.status_code == 200
-    data = response.get_json()
-    assert data["version"] == expected
-    assert data["environment"] == "development"
+    assert response.get_json() == {"version": expected}
+
 
 def test_list_items():
     with app.test_client() as client:

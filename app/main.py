@@ -74,4 +74,4 @@ def health():
 @app.get("/version")
 def version():
     """Report the application version."""
-    return jsonify({"version": APP_VERSION, "environment": os.environ.get("APP_ENV", "development")})
+    return jsonify({"version": APP_VERSION})
