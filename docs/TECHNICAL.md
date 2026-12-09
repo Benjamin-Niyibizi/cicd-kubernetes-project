@@ -144,7 +144,7 @@ gh run list --workflow CI ; gh run view <id> --log-failed
 - **Environments limit who can use secrets.** `dockerhub-publish` and `production` only allow the `main` branch, so a feature branch cannot publish or deploy.
 - **Least privilege in workflows.** Both workflows run with `permissions: contents: read`.
 - **Branch protection.** `main` requires a pull request and a passing `validate` check. Force-push and deletion are blocked.
-- **Supply chain.** Trivy blocks images with fixable HIGH/CRITICAL vulnerabilities. A Trivy finding in `libzstd1` was fixed by upgrading the package in the Dockerfile. The scanned image is the one that is published (no rebuild).
+- **Supply chain.** Trivy blocks images with fixable HIGH/CRITICAL vulnerabilities. A Trivy finding in `libzstd1` was first fixed by upgrading that one package. When new `libc6` and `openssl` fixes later failed the v1.4.0 build, the Dockerfile was changed to `apt-get upgrade`, so every Debian security fix published since the base image was built gets applied. The scanned image is the one that is published (no rebuild).
 - **Immutable, traceable images.** Version tags are never overwritten and each Kubernetes revision records its commit.
 - **Container hardening.** Slim base image, non-root user (UID 1000), no privilege escalation, CPU/memory limits.
 - **Self-hosted runner on a public repository.** The runner executes workflow code on the developer machine, so it is only targeted by `cd.yml`, which runs only after CI succeeds on protected `main`. Workflows from fork pull requests need maintainer approval for first-time contributors (repository setting). Setting this to "all external contributors" would be stricter. The runner is only online while `run.sh` is running.
